@@ -7,7 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "appdiario",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true
     },
@@ -17,8 +16,7 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "package": "com.anonymous.appdiario"
+      }
     },
     "web": {
       "output": "static",
@@ -39,14 +37,7 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker",
-      [
-        "@react-native-voice/voice",
-        {
-          "microphonePermission": "Permite que el diario escuche tu voz para transcribirla.",
-          "speechRecognitionPermission": "Permite que el diario convierta tu voz en texto."
-        }
-      ]
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

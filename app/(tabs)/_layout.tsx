@@ -37,9 +37,9 @@ export default function TabLayout() {
       />
 
       <Tabs.Screen
-        name="(summary)"
+        name="(account)"
         options={{
-          title: "Resumen",
+          title: "Cuenta",
           tabBarIcon: ({ color }) => (
             <Ionicons name="document-text" size={24} color={color} />
           ),
