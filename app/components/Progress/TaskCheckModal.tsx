@@ -1,7 +1,7 @@
+import { useDiaryStore } from "@/src/store/useDiaryStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
-import { useDiaryStore } from "../../store/useDiaryStore";
 
 // Utils
 const getDiaryIndexForToday = () => {

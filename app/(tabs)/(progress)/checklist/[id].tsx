@@ -1,7 +1,11 @@
+import { useThrottledNavigation } from "@/src/hooks/useThrottledNavigation";
+import { CustomTask, useProgressStore } from "@/src/store/useProgressStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -11,7 +15,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CustomTask, useProgressStore } from "../../../store/useProgressStore";
+import { EditItemModal } from "@/src/components/EditItemModal";
 
 export default function ChecklistDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,12 +28,23 @@ export default function ChecklistDetailScreen() {
   const toggleTaskInChecklist = useProgressStore(
     (state) => state.toggleTaskInChecklist,
   );
+  const editTaskInChecklist = useProgressStore(
+    (state) => state.editTaskInChecklist,
+  );
+  const deleteTaskFromChecklist = useProgressStore(
+    (state) => state.deleteTaskFromChecklist,
+  );
 
   const currentChecklist = checklists.find((c) => c.id === id);
   const tasks = currentChecklist?.tasks || [];
 
   const [newTaskName, setNewTaskName] = useState("");
+  const [editingItem, setEditingItem] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const route = useRouter();
+  const throttle = useThrottledNavigation();
 
   if (!currentChecklist) {
     return (
@@ -55,16 +70,47 @@ export default function ChecklistDetailScreen() {
     if (task.completed) {
       toggleTaskInChecklist(id, task.id, false);
     } else {
-      route.push({
-        pathname: "/(tabs)/(progress)/task-modal",
-        params: {
-          taskId: task.id,
-          taskName: task.name,
-          parentId: id,
-          type: "checklist",
-        },
-      });
+      throttle(() =>
+        route.push({
+          pathname: "/(tabs)/(progress)/task-modal",
+          params: {
+            taskId: task.id,
+            taskName: task.name,
+            parentId: id,
+            type: "checklist",
+          },
+        }),
+      );
     }
+  };
+
+  const handleLongPress = (task: CustomTask) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert("Opciones de Tarea", `¿Qué deseas hacer con "${task.name}"?`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Editar Tarea",
+        onPress: () => setEditingItem({ id: task.id, name: task.name }),
+      },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: () => {
+          Alert.alert(
+            "Eliminar Tarea",
+            "¿Estás seguro de que deseas eliminar esta tarea?",
+            [
+              { text: "Cancelar", style: "cancel" },
+              {
+                text: "Eliminar",
+                style: "destructive",
+                onPress: () => deleteTaskFromChecklist(id, task.id),
+              },
+            ],
+          );
+        },
+      },
+    ]);
   };
 
   const renderTask = ({ item }: { item: CustomTask }) => (
@@ -77,6 +123,8 @@ export default function ChecklistDetailScreen() {
     >
       <TouchableOpacity
         onPress={() => toggleTask(item)}
+        onLongPress={() => handleLongPress(item)}
+        delayLongPress={250}
         className="flex-row items-center gap-3 flex-1"
       >
         <Ionicons
@@ -156,6 +204,18 @@ export default function ChecklistDetailScreen() {
           }
         />
       </KeyboardAvoidingView>
+
+      {/* Modal de Edición */}
+      <EditItemModal
+        visible={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={(newName) => {
+          if (editingItem) editTaskInChecklist(id, editingItem.id, newName);
+        }}
+        initialValue={editingItem?.name || ""}
+        title="Editar Tarea"
+        placeholder="Nuevo nombre de tarea..."
+      />
     </SafeAreaView>
   );
 }

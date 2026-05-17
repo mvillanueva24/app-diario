@@ -1,3 +1,5 @@
+import { useThrottledNavigation } from "@/src/hooks/useThrottledNavigation";
+import { useGalleryStore } from "@/src/store/useGalleryStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import React from "react";
@@ -10,7 +12,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useGalleryStore } from "../../store/useGalleryStore";
 
 const { width } = Dimensions.get("window");
 const PADDING = 20;
@@ -20,26 +21,31 @@ const ITEM_WIDTH = Math.floor((width - PADDING * 2 - GAP * 2) / 3);
 export default function GalleryScreen() {
   const router = useRouter();
   const images = useGalleryStore((state) => state.images);
+  const throttle = useThrottledNavigation();
 
   // Filtramos solo las fotos del diario para la grilla principal
-  const diaryImages = images.filter((img) => img.source === "diary");
+  const diaryImages = React.useMemo(() => {
+    return images.filter((img) => img.source === "diary");
+  }, [images]);
 
   const navigateToFolder = (path: string) => {
-    router.push(path as any);
+    throttle(() => router.push(path as any));
   };
 
   const navigateToImage = (id: string, name: string) => {
-    router.push({
-      pathname: "/(tabs)/(gallery)/image-viewer",
-      params: { id, title: name },
-    });
+    throttle(() =>
+      router.push({
+        pathname: "/(tabs)/(gallery)/image-viewer",
+        params: { id, title: name },
+      }),
+    );
   };
 
   return (
     <SafeAreaView className="flex-1 bg-[#F5E6C4]" edges={["top"]}>
       {/* Header */}
       <View className="flex-row items-center justify-between px-5 py-4 border-b border-[#8B4513]/20 bg-[#F5E6C4] z-10">
-        <Text className="text-2xl font-bold text-[#8B4513]">Galería</Text>
+        <Text className="text-2xl font-extrabold text-[#8B4513]">Galería</Text>
       </View>
 
       <ScrollView
@@ -47,11 +53,12 @@ export default function GalleryScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Carpetas Principales */}
-        <View className="flex-row gap-4 mb-8">
+        <View className="flex-row flex-wrap gap-4 mb-8 justify-between">
           {/* Carpeta Checklists */}
           <TouchableOpacity
             onPress={() => navigateToFolder("/(tabs)/(gallery)/checklists")}
-            className="flex-1 bg-white p-4 rounded-3xl items-center justify-center border border-[#8B4513]/20 shadow-sm"
+            className="bg-white p-4 rounded-3xl items-center justify-center border border-[#8B4513]/20 shadow-sm"
+            style={{ width: "47%" }}
           >
             <Ionicons
               name="folder"
@@ -67,7 +74,8 @@ export default function GalleryScreen() {
           {/* Carpeta Roadmaps */}
           <TouchableOpacity
             onPress={() => navigateToFolder("/(tabs)/(gallery)/roadmaps")}
-            className="flex-1 bg-white p-4 rounded-3xl items-center justify-center border border-[#8B4513]/20 shadow-sm"
+            className="bg-white p-4 rounded-3xl items-center justify-center border border-[#8B4513]/20 shadow-sm"
+            style={{ width: "47%" }}
           >
             <Ionicons
               name="folder"
@@ -77,6 +85,23 @@ export default function GalleryScreen() {
             />
             <Text className="text-[#3c2f2f] font-bold text-center">
               Mis Roadmaps
+            </Text>
+          </TouchableOpacity>
+
+          {/* Carpeta Errores */}
+          <TouchableOpacity
+            onPress={() => navigateToFolder("/(tabs)/(gallery)/errors")}
+            className="bg-white p-4 rounded-3xl items-center justify-center border border-red-900/10 shadow-sm"
+            style={{ width: "47%" }}
+          >
+            <Ionicons
+              name="warning"
+              size={48}
+              color="#8B4513"
+              className="mb-2"
+            />
+            <Text className="text-[#3c2f2f] font-bold text-center">
+              Tus Errores
             </Text>
           </TouchableOpacity>
         </View>

@@ -41,7 +41,7 @@ export default function TabLayout() {
         options={{
           title: "Cuenta",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="document-text" size={24} color={color} />
+            <Ionicons name="person-circle" size={24} color={color} />
           ),
         }}
       />

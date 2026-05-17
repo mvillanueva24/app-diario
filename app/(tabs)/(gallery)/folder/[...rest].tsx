@@ -1,3 +1,4 @@
+import { useGalleryStore } from "@/src/store/useGalleryStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React from "react";
@@ -10,7 +11,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useGalleryStore } from "../../../store/useGalleryStore";
 
 const { width } = Dimensions.get("window");
 const PADDING = 20;
@@ -27,11 +27,12 @@ export default function ProjectGalleryGridScreen() {
   const sourceType = rest?.[0]; // "checklist" o "roadmap"
   const projectId = rest?.[1];
 
-  const images = useGalleryStore((state) =>
-    state.images.filter(
+  const allImages = useGalleryStore((state) => state.images);
+  const images = React.useMemo(() => {
+    return allImages.filter(
       (img) => img.source === sourceType && img.projectId === projectId,
-    ),
-  );
+    );
+  }, [allImages, sourceType, projectId]);
 
   const navigateToImage = (id: string) => {
     router.push({

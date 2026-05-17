@@ -1,3 +1,5 @@
+import { useThrottledNavigation } from "@/src/hooks/useThrottledNavigation";
+import { useGalleryStore } from "@/src/store/useGalleryStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import React from "react";
@@ -9,43 +11,26 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useGalleryStore } from "../../../store/useGalleryStore";
 
 const { width } = Dimensions.get("window");
 
 export default function ChecklistsGalleryScreen() {
   const router = useRouter();
-  const images = useGalleryStore((state) => state.images);
+  const checklistsGroups = useGalleryStore((state) => state.checklistsGroups);
+  const throttle = useThrottledNavigation();
 
-  // Filtrar solo las de checklists
-  const checklistImages = images.filter((img) => img.source === "checklist");
-
-  // Agrupar por projectId
-  const groups = checklistImages.reduce(
-    (acc, img) => {
-      const id = img.projectId || "unassigned";
-      if (!acc[id]) {
-        acc[id] = {
-          name: img.projectName || "Sin Nombre",
-          images: [],
-        };
-      }
-      acc[id].images.push(img);
-      return acc;
-    },
-    {} as Record<string, { name: string; images: typeof images }>,
-  );
-
-  const folders = Object.keys(groups).map((key) => ({
+  const folders = Object.keys(checklistsGroups).map((key) => ({
     id: key,
-    ...groups[key],
+    ...checklistsGroups[key],
   }));
 
   const navigateToProject = (id: string, name: string) => {
-    router.push({
-      pathname: "/(tabs)/(gallery)/folder/[...rest]",
-      params: { rest: ["checklist", id], title: name },
-    });
+    throttle(() =>
+      router.push({
+        pathname: "/(tabs)/(gallery)/folder/[...rest]",
+        params: { rest: ["checklist", id], title: name },
+      }),
+    );
   };
 
   return (

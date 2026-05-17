@@ -1,22 +1,64 @@
+import { useThrottledNavigation } from "@/src/hooks/useThrottledNavigation";
+import { useProgressStore } from "@/src/store/useProgressStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
+  Alert,
   FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useProgressStore } from "../../store/useProgressStore";
+import { EditItemModal } from "@/src/components/EditItemModal";
 
 export default function RoadmapsListScreen() {
   const roadmaps = useProgressStore((state) => state.roadmaps);
   const createRoadmap = useProgressStore((state) => state.createRoadmap);
+  const editRoadmap = useProgressStore((state) => state.editRoadmap);
+  const deleteRoadmap = useProgressStore((state) => state.deleteRoadmap);
+  const throttle = useThrottledNavigation();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [newRoadmapName, setNewRoadmapName] = useState("");
+
+  const [editingItem, setEditingItem] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+
+  const handleLongPress = (id: string, name: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert("Opciones del Roadmap", `¿Qué deseas hacer con "${name}"?`, [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Editar Nombre", onPress: () => setEditingItem({ id, name }) },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: () => {
+          Alert.alert(
+            "Eliminar Roadmap",
+            "¿Estás seguro? Esta acción eliminará el roadmap y todos sus nodos.",
+            [
+              { text: "Cancelar", style: "cancel" },
+              {
+                text: "Eliminar",
+                style: "destructive",
+                onPress: () => deleteRoadmap(id),
+              },
+            ],
+          );
+        },
+      },
+    ]);
+  };
 
   const handleCreate = () => {
     if (!newRoadmapName.trim()) return;
@@ -24,12 +66,14 @@ export default function RoadmapsListScreen() {
     setModalVisible(false);
     setNewRoadmapName("");
     // Navigate straight to the new roadmap dynamically
-    router.push(`/roadmap/${newId}`);
+    throttle(() => router.push(`/roadmap/${newId}`));
   };
 
   const renderRoadmapItem = ({ item }: { item: any }) => (
     <TouchableOpacity
-      onPress={() => router.push(`/roadmap/${item.id}`)}
+      onPress={() => throttle(() => router.push(`/roadmap/${item.id}`))}
+      onLongPress={() => handleLongPress(item.id, item.name)}
+      delayLongPress={250}
       className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-[#8B4513]/10 flex-row items-center justify-between"
     >
       <View className="flex-row items-center gap-4 flex-1">
@@ -102,59 +146,87 @@ export default function RoadmapsListScreen() {
       </View>
 
       {/* Modal para Crear Roadmap */}
-      {modalVisible && (
-        <View
-          className="absolute top-0 bottom-0 left-0 right-0 justify-center items-center px-5 z-50"
-          style={{ backgroundColor: "rgba(139, 69, 19, 0.4)", elevation: 50 }}
+      <Modal visible={modalVisible} transparent={true} animationType="fade">
+        <TouchableWithoutFeedback
+          onPress={() => {
+            setModalVisible(false);
+            setNewRoadmapName("");
+          }}
         >
-          <View
-            className="bg-[#F5E6C4] w-full rounded-3xl p-6 shadow-xl"
-            style={{ elevation: 10 }}
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            className="flex-1 justify-center items-center px-5"
+            style={{ backgroundColor: "rgba(139, 69, 19, 0.4)" }}
           >
-            <View className="flex-row items-center justify-between mb-4">
-              <Text className="text-2xl font-bold text-[#3c2f2f] flex-1">
-                Nuevo Roadmap
-              </Text>
-              <Ionicons name="git-network-outline" size={28} color="#8B4513" />
-            </View>
-
-            <Text className="text-[#3c2f2f] font-medium mb-2">
-              Nombre de la ruta/objetivo:
-            </Text>
-            <View className="bg-white rounded-2xl border border-[#8B4513]/20 p-1 px-4 mb-6">
-              <TextInput
-                value={newRoadmapName}
-                onChangeText={setNewRoadmapName}
-                placeholder="Ej. Desarrollador Backend..."
-                className="text-base text-[#3c2f2f] py-3 placeholder-[#8B451380]"
-                autoFocus
-                onSubmitEditing={handleCreate}
-              />
-            </View>
-
-            <View className="flex-row gap-3">
-              <TouchableOpacity
-                onPress={() => {
-                  setModalVisible(false);
-                  setNewRoadmapName("");
-                }}
-                className="flex-1 py-3 items-center justify-center rounded-2xl bg-[#8B4513]/10"
+            <TouchableWithoutFeedback onPress={() => {}}>
+              <View
+                className="bg-[#F5E6C4] w-full rounded-3xl p-6 shadow-xl"
+                style={{ elevation: 10 }}
               >
-                <Text className="text-[#8B4513] font-bold text-base">
-                  Cancelar
+                <View className="flex-row items-center justify-between mb-4">
+                  <Text className="text-2xl font-bold text-[#3c2f2f] flex-1">
+                    Nuevo Roadmap
+                  </Text>
+                  <Ionicons
+                    name="git-network-outline"
+                    size={28}
+                    color="#8B4513"
+                  />
+                </View>
+
+                <Text className="text-[#3c2f2f] font-medium mb-2">
+                  Nombre de la ruta/objetivo:
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleCreate}
-                className="flex-1 py-3 items-center justify-center rounded-2xl bg-[#8B4513]"
-                style={{ elevation: 2 }}
-              >
-                <Text className="text-white font-bold text-base">Crear</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      )}
+                <View className="bg-white rounded-2xl border border-[#8B4513]/20 p-1 px-4 mb-6">
+                  <TextInput
+                    value={newRoadmapName}
+                    onChangeText={setNewRoadmapName}
+                    placeholder="Ej. Desarrollador Backend..."
+                    className="text-base text-[#3c2f2f] py-3 placeholder-[#8B451380]"
+                    autoFocus
+                    onSubmitEditing={handleCreate}
+                  />
+                </View>
+
+                <View className="flex-row gap-3">
+                  <TouchableOpacity
+                    onPress={() => {
+                      setModalVisible(false);
+                      setNewRoadmapName("");
+                    }}
+                    className="flex-1 py-3 items-center justify-center rounded-2xl bg-[#8B4513]/10"
+                  >
+                    <Text className="text-[#8B4513] font-bold text-base">
+                      Cancelar
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={handleCreate}
+                    className="flex-1 py-3 items-center justify-center rounded-2xl bg-[#8B4513]"
+                    style={{ elevation: 2 }}
+                  >
+                    <Text className="text-white font-bold text-base">
+                      Crear
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </KeyboardAvoidingView>
+        </TouchableWithoutFeedback>
+      </Modal>
+
+      {/* Modal de Edición */}
+      <EditItemModal
+        visible={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={(newName) => {
+          if (editingItem) editRoadmap(editingItem.id, newName);
+        }}
+        initialValue={editingItem?.name || ""}
+        title="Editar Roadmap"
+        placeholder="Nuevo nombre..."
+      />
     </SafeAreaView>
   );
 }

@@ -1,3 +1,5 @@
+import { useThrottledNavigation } from "@/src/hooks/useThrottledNavigation";
+import { useGalleryStore } from "@/src/store/useGalleryStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import React from "react";
@@ -9,43 +11,26 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useGalleryStore } from "../../../store/useGalleryStore";
 
 const { width } = Dimensions.get("window");
 
 export default function RoadmapsGalleryScreen() {
   const router = useRouter();
-  const images = useGalleryStore((state) => state.images);
+  const roadmapsGroups = useGalleryStore((state) => state.roadmapsGroups);
+  const throttle = useThrottledNavigation();
 
-  // Filtrar solo las de roadmaps
-  const roadmapImages = images.filter((img) => img.source === "roadmap");
-
-  // Agrupar por projectId
-  const groups = roadmapImages.reduce(
-    (acc, img) => {
-      const id = img.projectId || "unassigned";
-      if (!acc[id]) {
-        acc[id] = {
-          name: img.projectName || "Sin Nombre",
-          images: [],
-        };
-      }
-      acc[id].images.push(img);
-      return acc;
-    },
-    {} as Record<string, { name: string; images: typeof images }>,
-  );
-
-  const folders = Object.keys(groups).map((key) => ({
+  const folders = Object.keys(roadmapsGroups).map((key) => ({
     id: key,
-    ...groups[key],
+    ...roadmapsGroups[key],
   }));
 
   const navigateToProject = (id: string, name: string) => {
-    router.push({
-      pathname: "/(tabs)/(gallery)/folder/[...rest]",
-      params: { rest: ["roadmap", id], title: name },
-    });
+    throttle(() =>
+      router.push({
+        pathname: "/(tabs)/(gallery)/folder/[...rest]",
+        params: { rest: ["roadmap", id], title: name },
+      }),
+    );
   };
 
   return (

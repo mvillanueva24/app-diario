@@ -1,7 +1,11 @@
+import { useThrottledNavigation } from "@/src/hooks/useThrottledNavigation";
+import { CustomTask, useProgressStore } from "@/src/store/useProgressStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -11,7 +15,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CustomTask, useProgressStore } from "../../store/useProgressStore";
+import { EditItemModal } from "@/src/components/EditItemModal";
+import { EditNodeModal } from "@/src/components/EditNodeModal";
 
 export default function RoadmapNodeModalScreen() {
   const { roadmapId, nodeId } = useLocalSearchParams<{
@@ -27,13 +32,31 @@ export default function RoadmapNodeModalScreen() {
   const toggleTaskInRoadmapNode = useProgressStore(
     (state: any) => state.toggleTaskInRoadmapNode,
   );
+  const editTaskInRoadmapNode = useProgressStore(
+    (state: any) => state.editTaskInRoadmapNode,
+  );
+  const deleteTaskFromRoadmapNode = useProgressStore(
+    (state: any) => state.deleteTaskFromRoadmapNode,
+  );
+  const deleteNodeFromRoadmap = useProgressStore(
+    (state: any) => state.deleteNodeFromRoadmap,
+  );
+  const editNodeInRoadmap = useProgressStore(
+    (state: any) => state.editNodeInRoadmap,
+  );
 
   const currentRoadmap = roadmaps.find((r: any) => r.id === roadmapId);
   const currentNode = currentRoadmap?.nodes.find((n: any) => n.id === nodeId);
   const tasks = currentNode?.checklist || [];
 
   const [newTaskName, setNewTaskName] = useState("");
+  const [editingTask, setEditingTask] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isEditingNode, setIsEditingNode] = useState(false);
   const route = useRouter();
+  const throttle = useThrottledNavigation();
 
   if (!currentNode) {
     return (
@@ -59,17 +82,71 @@ export default function RoadmapNodeModalScreen() {
     if (task.completed) {
       toggleTaskInRoadmapNode(roadmapId, nodeId, task.id, false);
     } else {
-      route.push({
-        pathname: "/(tabs)/(progress)/task-modal",
-        params: {
-          taskId: task.id,
-          taskName: task.name,
-          parentId: roadmapId, // Roadmap is the parent for observation purposes
-          nodeId: nodeId, // We also need the nodeId to locate it
-          type: "roadmapNodeTask",
-        },
-      });
+      throttle(() =>
+        route.push({
+          pathname: "/(tabs)/(progress)/task-modal",
+          params: {
+            taskId: task.id,
+            taskName: task.name,
+            parentId: roadmapId,
+            nodeId: nodeId,
+            type: "roadmapNodeTask",
+          },
+        }),
+      );
     }
+  };
+
+  const handleTaskLongPress = (task: CustomTask) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert("Opciones de Meta", `¿Qué deseas hacer con "${task.name}"?`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Editar Nombre",
+        onPress: () => setEditingTask({ id: task.id, name: task.name }),
+      },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: () => {
+          Alert.alert(
+            "Eliminar Meta",
+            "¿Estás seguro de que deseas eliminar esta meta?",
+            [
+              { text: "Cancelar", style: "cancel" },
+              {
+                text: "Eliminar",
+                style: "destructive",
+                onPress: () =>
+                  deleteTaskFromRoadmapNode(roadmapId, nodeId, task.id),
+              },
+            ],
+          );
+        },
+      },
+    ]);
+  };
+
+  const handleDeleteNode = () => {
+    Alert.alert(
+      "Eliminar Nodo",
+      "¿Estás seguro? Esto eliminará el nodo y todas las metas dentro de él. Si tiene nodos hijos, también se eliminarán.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Eliminar",
+          style: "destructive",
+          onPress: () => {
+            deleteNodeFromRoadmap(roadmapId, nodeId);
+            route.back();
+          },
+        },
+      ],
+    );
+  };
+
+  const handleEditNode = () => {
+    setIsEditingNode(true);
   };
 
   const renderTask = ({ item }: { item: CustomTask }) => (
@@ -82,6 +159,8 @@ export default function RoadmapNodeModalScreen() {
     >
       <TouchableOpacity
         onPress={() => toggleTask(item)}
+        onLongPress={() => handleTaskLongPress(item)}
+        delayLongPress={250}
         className="flex-row items-center gap-3 flex-1"
       >
         <Ionicons
@@ -106,15 +185,28 @@ export default function RoadmapNodeModalScreen() {
     <SafeAreaView className="flex-1 bg-[#F5E6C4]" edges={["top", "bottom"]}>
       {/* Header */}
       <View className="flex-row items-center px-5 py-4 border-b border-[#8B4513]/20">
-        <Text className="text-2xl font-bold text-[#8B4513] flex-1 mr-4">
-          {currentNode.title}
-        </Text>
         <TouchableOpacity
           onPress={() => route.back()}
-          className="p-2 rounded-full bg-[#8B4513]/10"
+          className="p-2 -ml-2 rounded-full mr-2"
         >
-          <Ionicons name="close" size={24} color="#8B4513" />
+          <Ionicons name="arrow-back" size={28} color="#8B4513" />
         </TouchableOpacity>
+        <View className="flex-1">
+          <Text
+            className="text-xl font-bold text-[#8B4513] line-clamp-1"
+            numberOfLines={1}
+          >
+            {currentNode.title}
+          </Text>
+        </View>
+        <View className="flex-row">
+          <TouchableOpacity onPress={handleEditNode} className="p-2 mr-1">
+            <Ionicons name="pencil-outline" size={24} color="#8B4513" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleDeleteNode} className="p-2 -mr-2">
+            <Ionicons name="trash-outline" size={24} color="#dc2626" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <KeyboardAvoidingView
@@ -161,6 +253,30 @@ export default function RoadmapNodeModalScreen() {
           }
         />
       </KeyboardAvoidingView>
+
+      {/* Modal de Edición de Tarea */}
+      <EditItemModal
+        visible={!!editingTask}
+        onClose={() => setEditingTask(null)}
+        onSave={(newName) => {
+          if (editingTask)
+            editTaskInRoadmapNode(roadmapId, nodeId, editingTask.id, newName);
+        }}
+        initialValue={editingTask?.name || ""}
+        title="Editar Meta"
+        placeholder="Nuevo nombre de la meta..."
+      />
+
+      {/* Modal de Edición de Nodo Completo */}
+      <EditNodeModal
+        visible={isEditingNode}
+        onClose={() => setIsEditingNode(false)}
+        onSave={(newTitle, newDescription) => {
+          editNodeInRoadmap(roadmapId, nodeId, newTitle, newDescription);
+        }}
+        initialTitle={currentNode.title}
+        initialDescription={currentNode.description}
+      />
     </SafeAreaView>
   );
 }

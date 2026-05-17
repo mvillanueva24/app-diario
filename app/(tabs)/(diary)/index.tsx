@@ -1,311 +1,28 @@
+import { useDiaryStore } from "@/src/store/useDiaryStore";
+import { useGalleryStore } from "@/src/store/useGalleryStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import React, { memo, useCallback, useMemo, useRef, useState } from "react";
-import {
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { Text, TouchableOpacity, View } from "react-native";
 import PagerView from "react-native-pager-view";
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { useDiaryStore } from "../../store/useDiaryStore";
 
-const TOTAL_PAGES = 365 * 2; // Últimos 2 años
-const TOTAL_WEEKS = Math.ceil(TOTAL_PAGES / 7) + 2;
-const TOTAL_MONTHS = 26;
-
-type ViewMode = "day" | "week" | "month";
-
-// Helper functions para cálculo de fechas
-const getDayIndex = (targetDate: Date, baseDate: Date) => {
-  const target = new Date(targetDate);
-  target.setHours(0, 0, 0, 0);
-  const base = new Date(baseDate);
-  base.setHours(0, 0, 0, 0);
-  const diffTime = base.getTime() - target.getTime();
-  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-  return Math.max(0, TOTAL_PAGES - 1 - diffDays);
-};
-
-const getStartOfWeek = (date: Date) => {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay() || 7;
-  if (day !== 1) d.setDate(d.getDate() - (day - 1));
-  return d;
-};
-
-const getStartOfMonth = (date: Date) => {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(1);
-  return d;
-};
-
-// Subcomponente memoizado para el modo Día
-const DiaryPage = memo(
-  ({
-    index,
-    isClose,
-    isCurrentPage,
-    baseDate,
-    insetsBottom,
-    lineHeight,
-  }: {
-    index: number;
-    isClose: boolean;
-    isCurrentPage: boolean;
-    baseDate: Date;
-    insetsBottom: number;
-    lineHeight: number;
-  }) => {
-    const currentText = useDiaryStore((state) => state.dailyTexts[index] || "");
-    const setDailyText = useDiaryStore((state) => state.setDailyText);
-
-    if (!isClose) {
-      return <View className="flex-1 bg-[#F5E6C4]" />;
-    }
-
-    const getDateFromIndex = (idx: number) => {
-      const diffDays = TOTAL_PAGES - 1 - idx;
-      const d = new Date(baseDate);
-      d.setDate(d.getDate() - diffDays);
-      return d;
-    };
-
-    const updateCurrentText = (text: string) => {
-      setDailyText(index, text);
-    };
-
-    return (
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{
-          paddingBottom: insetsBottom + 100,
-          minHeight: "100%",
-        }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <TextInput
-          multiline
-          value={currentText}
-          onChangeText={isCurrentPage ? updateCurrentText : undefined}
-          editable={isCurrentPage}
-          placeholder={
-            index === TOTAL_PAGES - 1
-              ? "Querido diario..."
-              : `Diario del ${getDateFromIndex(index).toLocaleDateString("es-ES")}...`
-          }
-          placeholderTextColor="rgba(139, 69, 19, 0.5)"
-          className="text-[#3c2f2f] px-5 pt-4 pb-10"
-          style={{
-            lineHeight: lineHeight,
-            fontSize: 18,
-            minHeight: "100%",
-            textAlignVertical: "top",
-          }}
-        />
-      </ScrollView>
-    );
-  },
-);
-
-// Subcomponente memoizado para el modo Semana
-const WeeklyPage = memo(
-  ({
-    index,
-    isClose,
-    baseDate,
-    onDayPress,
-    insetsBottom,
-  }: {
-    index: number;
-    isClose: boolean;
-    baseDate: Date;
-    onDayPress: (d: Date) => void;
-    insetsBottom: number;
-  }) => {
-    const dailyTexts = useDiaryStore((state) => state.dailyTexts);
-
-    if (!isClose) return <View className="flex-1 bg-[#F5E6C4]" />;
-
-    const baseWeek = getStartOfWeek(baseDate);
-    const diffWeeks = TOTAL_WEEKS - 1 - index;
-    const startOfWeek = new Date(baseWeek);
-    startOfWeek.setDate(startOfWeek.getDate() - diffWeeks * 7);
-
-    const days = Array.from({ length: 7 }).map((_, i) => {
-      const d = new Date(startOfWeek);
-      d.setDate(d.getDate() + i);
-      return d;
-    });
-
-    return (
-      <ScrollView
-        contentContainerStyle={{
-          paddingBottom: insetsBottom + 100,
-          padding: 20,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {days.map((d, i) => {
-          const dayIdx = getDayIndex(d, baseDate);
-          const text = dailyTexts[dayIdx] || "";
-          const isFuture = d > baseDate;
-
-          return (
-            <TouchableOpacity
-              key={i}
-              onPress={() => !isFuture && onDayPress(d)}
-              disabled={isFuture}
-              activeOpacity={0.7}
-              className={`bg-white p-4 rounded-2xl mb-3 shadow-sm border border-[#8B4513]/20 ${
-                isFuture ? "opacity-40" : ""
-              }`}
-            >
-              <Text className="font-bold text-[#8B4513] text-lg capitalize mb-1">
-                {d.toLocaleDateString("es-ES", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "short",
-                })}
-              </Text>
-              {text ? (
-                <Text
-                  className="text-[#3c2f2f] text-sm leading-5"
-                  numberOfLines={3}
-                >
-                  {text}
-                </Text>
-              ) : (
-                <Text className="text-[#8B4513]/50 italic text-sm">
-                  Sin entradas para este día
-                </Text>
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-    );
-  },
-);
-
-// Subcomponente memoizado para el modo Mes
-const MonthlyPage = memo(
-  ({
-    index,
-    isClose,
-    baseDate,
-    onDayPress,
-    insetsBottom,
-  }: {
-    index: number;
-    isClose: boolean;
-    baseDate: Date;
-    onDayPress: (d: Date) => void;
-    insetsBottom: number;
-  }) => {
-    const dailyTexts = useDiaryStore((state) => state.dailyTexts);
-
-    if (!isClose) return <View className="flex-1 bg-[#F5E6C4]" />;
-
-    const baseMonth = getStartOfMonth(baseDate);
-    const diffMonths = TOTAL_MONTHS - 1 - index;
-    const targetMonth = new Date(baseMonth);
-    targetMonth.setMonth(targetMonth.getMonth() - diffMonths);
-
-    const daysInMonth = new Date(
-      targetMonth.getFullYear(),
-      targetMonth.getMonth() + 1,
-      0,
-    ).getDate();
-    const firstDayOfMonth =
-      new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1).getDay() ||
-      7; // Lunes = 1, Domingo = 7
-
-    const emptyDays = Array.from({ length: firstDayOfMonth - 1 });
-    const monthDays = Array.from({ length: daysInMonth }).map((_, i) => {
-      const d = new Date(targetMonth);
-      d.setDate(i + 1);
-      return d;
-    });
-
-    const monthName = targetMonth.toLocaleDateString("es-ES", {
-      month: "long",
-      year: "numeric",
-    });
-
-    return (
-      <ScrollView
-        contentContainerStyle={{
-          paddingBottom: insetsBottom + 100,
-          padding: 20,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="bg-white rounded-3xl p-5 shadow-sm border border-[#8B4513]/20">
-          <Text className="text-[#8B4513] text-xl font-bold capitalize mb-4 text-center">
-            {monthName}
-          </Text>
-          <View className="flex-row mb-4">
-            {["L", "M", "X", "J", "V", "S", "D"].map((day, i) => (
-              <Text
-                key={i}
-                className="flex-1 text-center font-bold text-[#8B4513]"
-              >
-                {day}
-              </Text>
-            ))}
-          </View>
-          <View className="flex-row flex-wrap">
-            {emptyDays.map((_, i) => (
-              <View
-                key={`empty-${i}`}
-                style={{ width: "14.28%", aspectRatio: 1 }}
-              />
-            ))}
-            {monthDays.map((d, i) => {
-              const dayIdx = getDayIndex(d, baseDate);
-              const text = dailyTexts[dayIdx] || "";
-              const isFuture = d > baseDate;
-              const hasText = text.trim().length > 0;
-
-              return (
-                <TouchableOpacity
-                  key={`day-${i}`}
-                  onPress={() => !isFuture && onDayPress(d)}
-                  disabled={isFuture}
-                  className="items-center justify-center p-1"
-                  style={{ width: "14.28%", aspectRatio: 1 }}
-                  activeOpacity={0.6}
-                >
-                  <View
-                    className={`w-9 h-9 items-center justify-center rounded-full ${
-                      hasText ? "bg-[#8B4513] shadow-sm" : "bg-transparent"
-                    } ${isFuture ? "opacity-30" : ""}`}
-                  >
-                    <Text
-                      className={`font-semibold ${
-                        hasText ? "text-white" : "text-[#3c2f2f]/80"
-                      }`}
-                    >
-                      {d.getDate()}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-      </ScrollView>
-    );
-  },
-);
+import { DiaryPage } from "./components/DiaryPage";
+import { MonthlyPage } from "./components/MonthlyPage";
+import { WeeklyPage } from "./components/WeeklyPage";
+import {
+  getDayIndex,
+  getStartOfMonth,
+  getStartOfWeek,
+  TOTAL_MONTHS,
+  TOTAL_PAGES,
+  TOTAL_WEEKS,
+  ViewMode,
+} from "./utils/dateHelpers";
 
 export default function DiaryScreen() {
   const insets = useSafeAreaInsets();
@@ -329,6 +46,75 @@ export default function DiaryScreen() {
 
   const [showPicker, setShowPicker] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("day");
+
+  const addImageToGallery = useGalleryStore((state) => state.addImage);
+
+  const handleAttachImage = async () => {
+    try {
+      const permissionResult =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        alert(
+          "Se necesita permiso a la galería para añadir imágenes al diario.",
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (result.canceled || !result.assets || !result.assets[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      const imgId = addImageToGallery({
+        uri: asset.uri,
+        source: "diary",
+        diaryDateIndex: currentDayIndex,
+        aspectRatio:
+          asset.height && asset.width ? asset.width / asset.height : 1,
+      });
+
+      // Añadimos el marker al texto actual partiendo exactamente donde teníamos el cursor
+      const stateStore = useDiaryStore.getState();
+      const currentText = stateStore.dailyTexts[currentDayIndex] || "";
+      const lastCursor = stateStore.lastCursor;
+
+      const newMarker = `[[IMAGE:${imgId}]]`;
+
+      if (lastCursor && lastCursor.index === currentDayIndex) {
+        const chunks = currentText.split(/(\[\[IMAGE:.*?\]\])/g);
+
+        if (lastCursor.chunkIndex < chunks.length) {
+          const chunkStr = chunks[lastCursor.chunkIndex];
+          const newChunkStr =
+            chunkStr.slice(0, lastCursor.position) +
+            newMarker +
+            chunkStr.slice(lastCursor.position);
+
+          chunks[lastCursor.chunkIndex] = newChunkStr;
+
+          stateStore.setDailyText(currentDayIndex, chunks.join(""));
+          stateStore.setLastCursor({
+            index: currentDayIndex,
+            chunkIndex: lastCursor.chunkIndex + 2,
+            position: 0,
+          });
+        } else {
+          stateStore.setDailyText(currentDayIndex, currentText + newMarker);
+        }
+      } else {
+        stateStore.setDailyText(currentDayIndex, currentText + newMarker);
+      }
+    } catch (error) {
+      console.error("Error asíncrono en carga desde ImagePicker:", error);
+      alert("Ocurrió un error inesperado al cargar la imagen de tu carrete.");
+    }
+  };
 
   const getWeekIndex = useCallback(
     (targetDate: Date) => {
@@ -393,7 +179,6 @@ export default function DiaryScreen() {
     [baseDate],
   );
 
-  // Formato del display de la cabecera según el ViewMode
   let displayDate = "";
   if (viewMode === "day") {
     const formattedDate = currentDate.toLocaleDateString("es-ES", {
@@ -409,7 +194,6 @@ export default function DiaryScreen() {
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
 
-    // Si la semana está en el mismo mes, mostramos algo simplificado
     const startStr = monday.toLocaleDateString("es-ES", {
       day: "numeric",
       month: "short",
@@ -449,16 +233,13 @@ export default function DiaryScreen() {
     }
   };
 
-  // Pre-crear los arreglos
   const dayPages = useMemo(() => Array.from({ length: TOTAL_PAGES }), []);
   const weekPages = useMemo(() => Array.from({ length: TOTAL_WEEKS }), []);
   const monthPages = useMemo(() => Array.from({ length: TOTAL_MONTHS }), []);
 
   return (
     <SafeAreaView className="flex-1 bg-[#F5E6C4]" edges={["top"]}>
-      {/* Custom Header */}
       <View className="flex-row items-center justify-between px-5 py-4 border-b border-[#8B4513]/20 z-10 bg-[#F5E6C4]">
-        {/* Dynamic Title */}
         <Text
           className="text-[#8B4513] font-bold text-xl flex-1 mr-2"
           numberOfLines={1}
@@ -466,9 +247,7 @@ export default function DiaryScreen() {
           {displayDate}
         </Text>
 
-        {/* Action Buttons */}
         <View className="flex-row items-center gap-2">
-          {/* Calendar Picker Button */}
           <TouchableOpacity
             className="p-2 rounded-full bg-[#8B4513]/10"
             onPress={() => setShowPicker(true)}
@@ -477,7 +256,6 @@ export default function DiaryScreen() {
             <Ionicons name="calendar-outline" size={20} color="#8B4513" />
           </TouchableOpacity>
 
-          {/* View Mode Toggle */}
           <TouchableOpacity
             className="p-2 rounded-full bg-[#8B4513]/10"
             onPress={toggleViewMode}
@@ -507,7 +285,6 @@ export default function DiaryScreen() {
         />
       )}
 
-      {/* Solo renderiza el PagerView activo */}
       {viewMode === "day" && (
         <PagerView
           ref={dayPagerRef}
@@ -517,7 +294,6 @@ export default function DiaryScreen() {
             const newIndex = e.nativeEvent.position;
             setCurrentDayIndex(newIndex);
 
-            // Recalcular currentDate basado en el índice
             const diffDays = TOTAL_PAGES - 1 - newIndex;
             const d = new Date(baseDate);
             d.setDate(d.getDate() - diffDays);
@@ -554,8 +330,6 @@ export default function DiaryScreen() {
             const newIndex = e.nativeEvent.position;
             setCurrentWeekIndex(newIndex);
 
-            // Only update the displayDate but do not overwrite the exact currentDate unless necessary.
-            // When swiping, we set the date to the Monday of that new week to keep it consistent.
             if (Math.abs(currentWeekIndex - newIndex) > 0) {
               const diffWeeks = TOTAL_WEEKS - 1 - newIndex;
               const d = getStartOfWeek(baseDate);
@@ -592,7 +366,6 @@ export default function DiaryScreen() {
             const newIndex = e.nativeEvent.position;
             setCurrentMonthIndex(newIndex);
 
-            // Similar logic: when swiping to a new month, default to the 1st of that month
             if (Math.abs(currentMonthIndex - newIndex) > 0) {
               const diffMonths = TOTAL_MONTHS - 1 - newIndex;
               const d = getStartOfMonth(baseDate);
@@ -620,21 +393,37 @@ export default function DiaryScreen() {
         </PagerView>
       )}
 
-      {/* Floating Action Button (FAB) - Diseño únicamente */}
       {viewMode === "day" && (
         <View
-          className="absolute bg-[#8B4513] w-16 h-16 rounded-full items-center justify-center"
-          style={{
-            right: 24,
-            bottom: Math.max(insets.bottom, 24),
-            elevation: 5,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.25,
-            shadowRadius: 6,
-          }}
+          className="absolute right-6 items-center gap-4"
+          style={{ bottom: Math.max(insets.bottom, 24) }}
         >
-          <Ionicons name="mic" size={28} color="white" />
+          <TouchableOpacity
+            onPress={handleAttachImage}
+            className="bg-white w-14 h-14 rounded-full items-center justify-center border border-[#8B4513]/20"
+            style={{
+              elevation: 4,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.15,
+              shadowRadius: 4,
+            }}
+          >
+            <Ionicons name="image-outline" size={24} color="#8B4513" />
+          </TouchableOpacity>
+
+          <View
+            className="bg-[#8B4513] w-16 h-16 rounded-full items-center justify-center"
+            style={{
+              elevation: 5,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.25,
+              shadowRadius: 6,
+            }}
+          >
+            <Ionicons name="mic" size={28} color="white" />
+          </View>
         </View>
       )}
     </SafeAreaView>

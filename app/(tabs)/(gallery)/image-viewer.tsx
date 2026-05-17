@@ -1,9 +1,9 @@
+import { useGalleryStore } from "@/src/store/useGalleryStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React from "react";
 import { Image, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useGalleryStore } from "../../store/useGalleryStore";
 
 export default function ImageViewerScreen() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
