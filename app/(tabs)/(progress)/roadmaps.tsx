@@ -60,13 +60,15 @@ export default function RoadmapsListScreen() {
     ]);
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!newRoadmapName.trim()) return;
-    const newId = createRoadmap(newRoadmapName.trim());
+    const newId = await createRoadmap(newRoadmapName.trim());
     setModalVisible(false);
     setNewRoadmapName("");
-    // Navigate straight to the new roadmap dynamically
-    throttle(() => router.push(`/roadmap/${newId}`));
+    if (newId) {
+      // Navigate straight to the new roadmap dynamically
+      throttle(() => router.push(`/roadmap/${newId}`));
+    }
   };
 
   const renderRoadmapItem = ({ item }: { item: any }) => (

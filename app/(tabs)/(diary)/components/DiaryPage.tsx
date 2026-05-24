@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { TOTAL_PAGES } from "../utils/dateHelpers";
+import { TOTAL_PAGES, getDateKey } from "../utils/dateHelpers";
 
 export const DiaryPage = memo(
   ({
@@ -28,15 +28,29 @@ export const DiaryPage = memo(
     insetsBottom: number;
     lineHeight: number;
   }) => {
-    const currentText = useDiaryStore((state) => state.dailyTexts[index] || "");
+    const getDateFromIndex = (idx: number) => {
+      const diffDays = TOTAL_PAGES - 1 - idx;
+      const d = new Date(baseDate);
+      d.setDate(d.getDate() - diffDays);
+      return d;
+    };
+
+    const dateKey = useMemo(
+      () => getDateKey(getDateFromIndex(index)),
+      [index, baseDate],
+    );
+
+    const currentText = useDiaryStore(
+      (state) => state.dailyTexts[dateKey] || "",
+    );
     const setDailyText = useDiaryStore((state) => state.setDailyText);
 
     const allImages = useGalleryStore((state) => state.images);
     const dayImages = useMemo(() => {
       return allImages.filter(
-        (img) => img.source === "diary" && img.diaryDateIndex === index,
+        (img) => img.source === "diary" && img.diaryDateIndex === dateKey,
       );
-    }, [allImages, index]);
+    }, [allImages, dateKey]);
 
     const removeImage = useGalleryStore((state) => state.removeImage);
 
@@ -55,7 +69,7 @@ export const DiaryPage = memo(
       if (isCurrentPage && textChunks.length > prevChunksLength.current) {
         setTimeout(() => {
           const stateCursor = useDiaryStore.getState().lastCursor;
-          if (stateCursor && stateCursor.index === index) {
+          if (stateCursor && stateCursor.dateKey === dateKey) {
             inputRefs.current[stateCursor.chunkIndex]?.focus();
           } else {
             inputRefs.current[textChunks.length - 1]?.focus();
@@ -63,21 +77,15 @@ export const DiaryPage = memo(
         }, 100);
       }
       prevChunksLength.current = textChunks.length;
-    }, [textChunks.length, isCurrentPage, index]);
+    }, [textChunks.length, isCurrentPage, dateKey]);
 
     if (!isClose) {
       return <View className="flex-1 bg-[#F5E6C4]" />;
     }
 
-    const getDateFromIndex = (idx: number) => {
-      const diffDays = TOTAL_PAGES - 1 - idx;
-      const d = new Date(baseDate);
-      d.setDate(d.getDate() - diffDays);
-      return d;
-    };
 
     const updateCurrentText = (text: string) => {
-      setDailyText(index, text);
+      setDailyText(dateKey, text);
     };
 
     const handleTextChange = (chunkIndex: number, newText: string) => {
@@ -159,7 +167,7 @@ export const DiaryPage = memo(
                 onChangeText={(text) => handleTextChange(i, text)}
                 onSelectionChange={(e) => {
                   useDiaryStore.getState().setLastCursor({
-                    index,
+                    dateKey: dateKey,
                     chunkIndex: i,
                     position: e.nativeEvent.selection.start,
                   });

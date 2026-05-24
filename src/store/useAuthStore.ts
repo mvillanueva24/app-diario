@@ -1,6 +1,10 @@
 import { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { supabase } from "../lib/supabase";
+import { useUserStore } from "./useUserStore";
+import { useDiaryStore } from "./useDiaryStore";
+import { useGalleryStore } from "./useGalleryStore";
+import { useProgressStore } from "./useProgressStore";
 
 interface AuthState {
   user: User | null;
@@ -31,9 +35,23 @@ export const useAuthStore = create<AuthState>((set) => ({
     } = await supabase.auth.getSession();
     set({ session, user: session?.user ?? null, isLoading: false });
 
+    const fetchAll = () => {
+      useUserStore.getState().fetchProfile();
+      useDiaryStore.getState().fetchDiary();
+      useGalleryStore.getState().fetchGallery();
+      useProgressStore.getState().fetchProgress();
+    };
+
+    if (session?.user) {
+      fetchAll();
+    }
+
     // Listen for auth changes
     supabase.auth.onAuthStateChange((_event, session) => {
       set({ session, user: session?.user ?? null });
+      if (session?.user) {
+        fetchAll();
+      }
     });
   },
 

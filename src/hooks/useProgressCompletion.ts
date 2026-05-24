@@ -1,14 +1,14 @@
 import { useDiaryStore } from "@/src/store/useDiaryStore";
 import { useGalleryStore } from "@/src/store/useGalleryStore";
 import { useProgressStore } from "@/src/store/useProgressStore";
+import { useCallback } from "react";
 import { Alert } from "react-native";
 
 // Utils
 const getDiaryIndexForToday = () => {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
-  const TOTAL_PAGES = 365 * 2;
-  return TOTAL_PAGES - 1; // Hoy siempre es la última página
+  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 };
 
 export function useProgressCompletion() {
@@ -28,7 +28,7 @@ export function useProgressCompletion() {
   const roadmaps = useProgressStore((state) => state.roadmaps);
   const addImageToGallery = useGalleryStore((state) => state.addImage);
 
-  const handleTaskCompletion = async ({
+  const handleTaskCompletion = useCallback(async ({
     type,
     parentId,
     taskId,
@@ -50,18 +50,18 @@ export function useProgressCompletion() {
     try {
       const todayIndex = getDiaryIndexForToday();
 
-      // 1. Marcar la tarea como completada
+      // 1. Marcar la tarea como completada y guardar observaciones
       let projectName = "Proyecto";
       if (type === "roadmap") {
         toggleNodeInRoadmap(parentId, taskId, true);
         const r = roadmaps.find((r) => r.id === parentId);
         if (r) projectName = r.name;
       } else if (type === "roadmapNodeTask" && nodeId) {
-        toggleTaskInRoadmapNode(parentId, nodeId, taskId, true);
+        toggleTaskInRoadmapNode(parentId, nodeId, taskId, true, observations);
         const r = roadmaps.find((r) => r.id === parentId);
         if (r) projectName = r.name;
       } else if (type === "checklist") {
-        toggleTaskInChecklist(parentId, taskId, true);
+        toggleTaskInChecklist(parentId, taskId, true, observations);
         const c = checklists.find((c) => c.id === parentId);
         if (c) projectName = c.name;
       }
@@ -69,7 +69,7 @@ export function useProgressCompletion() {
       // 2. Guardar imagen
       let inlineImageText = "";
       if (imageUri) {
-        addImageToGallery({
+        await addImageToGallery({
           uri: imageUri,
           source: type === "checklist" ? "checklist" : "roadmap",
           projectId: parentId,
@@ -78,15 +78,17 @@ export function useProgressCompletion() {
           aspectRatio: imageRatio,
         });
 
-        const diaryImgId = addImageToGallery({
+        const diaryImgId = await addImageToGallery({
           uri: imageUri,
           source: "diary",
           diaryDateIndex: todayIndex,
           aspectRatio: imageRatio,
         });
 
-        const prefix = "\n";
-        inlineImageText = `${prefix}[[IMAGE:${diaryImgId}]]\n`;
+        if (diaryImgId) {
+          const prefix = "\n";
+          inlineImageText = `${prefix}[[IMAGE:${diaryImgId}]]\n`;
+        }
       }
 
       // 3. Diario
@@ -102,9 +104,8 @@ export function useProgressCompletion() {
         defaultObs = "¡A seguir dándole!";
       }
 
-      const formattedEntry = `${entryTitle}\n${obsPrefix} ${
-        observations.trim() || defaultObs
-      }${inlineImageText}`;
+      const formattedEntry = `${entryTitle}\n${obsPrefix} ${observations.trim() || defaultObs
+        }${inlineImageText}`;
       appendDailyText(todayIndex, formattedEntry);
 
       return true;
@@ -113,9 +114,9 @@ export function useProgressCompletion() {
       Alert.alert("Error", "No se pudo guardar completamente la tarea.");
       return false;
     }
-  };
+  }, [appendDailyText, toggleNodeInRoadmap, toggleTaskInRoadmapNode, toggleTaskInChecklist, roadmaps, checklists, addImageToGallery]);
 
-  const handleErrorResolution = async ({
+  const handleErrorResolution = useCallback(async ({
     errorId,
     errorTitle,
     learning,
@@ -135,27 +136,28 @@ export function useProgressCompletion() {
 
       let inlineImageText = "";
       if (imageUri) {
-        addImageToGallery({
+        await addImageToGallery({
           uri: imageUri,
           source: "error",
           projectName: "Errores y Aprendizajes",
           aspectRatio: imageRatio,
         });
 
-        const diaryImgId = addImageToGallery({
+        const diaryImgId = await addImageToGallery({
           uri: imageUri,
           source: "diary",
           diaryDateIndex: todayIndex,
           aspectRatio: imageRatio,
         });
 
-        const prefix = "\n";
-        inlineImageText = `${prefix}[[IMAGE:${diaryImgId}]]\n`;
+        if (diaryImgId) {
+          const prefix = "\n";
+          inlineImageText = `${prefix}[[IMAGE:${diaryImgId}]]\n`;
+        }
       }
 
-      const formattedEntry = `🔧 ¡Problema superado! Hoy resolví un desafío que me tenía bloqueado: "${errorTitle}".\n💡 Mi mayor aprendizaje fue: ${
-        learning.trim() || "¡Que de todos los errores se aprende algo nuevo!"
-      }${inlineImageText}`;
+      const formattedEntry = `🔧 ¡Problema superado! Hoy resolví un desafío que me tenía bloqueado: "${errorTitle}".\n💡 Mi mayor aprendizaje fue: ${learning.trim() || "¡Que de todos los errores se aprende algo nuevo!"
+        }${inlineImageText}`;
       appendDailyText(todayIndex, formattedEntry);
 
       return true;
@@ -164,7 +166,7 @@ export function useProgressCompletion() {
       Alert.alert("Error", "No se pudo guardar la lección aprendida.");
       return false;
     }
-  };
+  }, [resolveError, addImageToGallery, appendDailyText]);
 
   return {
     handleTaskCompletion,

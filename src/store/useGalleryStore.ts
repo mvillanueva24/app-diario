@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
+import { supabase } from "../lib/supabase";
 
 export interface SavedImage {
   id: string;
@@ -24,57 +25,105 @@ interface GalleryState {
   images: SavedImage[];
   checklistsGroups: Record<string, FolderGroup>;
   roadmapsGroups: Record<string, FolderGroup>;
-  addImage: (image: Omit<SavedImage, "id" | "dateAdded">) => string;
-  removeImage: (id: string) => void;
+  fetchGallery: () => Promise<void>;
+  addImage: (image: Omit<SavedImage, "id" | "dateAdded">) => Promise<string | undefined>;
+  removeImage: (id: string) => Promise<void>;
 }
-
-const generateId = () => Math.random().toString(36).substring(2, 9);
-
-// Datos semilla de prueba para el Diario
-const mockImages: SavedImage[] = [
-  {
-    id: generateId(),
-    uri: "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=800&q=80", // Comida rica
-    dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 2, // hace 2 días
-    source: "diary",
-    diaryDateIndex: 728,
-  },
-  {
-    id: generateId(),
-    uri: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80", // Playa relajante
-    dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 3, // hace 3 días
-    source: "diary",
-    diaryDateIndex: 727,
-  },
-  {
-    id: generateId(),
-    uri: "https://images.unsplash.com/photo-1542204165-65bf26472b9b?w=800&q=80", // Montañas
-    dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 4, // hace 4 días
-    source: "diary",
-    diaryDateIndex: 726,
-  },
-  {
-    id: generateId(),
-    uri: "https://images.unsplash.com/photo-1601758177266-bc599de87707?w=800&q=80", // Taza de café
-    dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 5, // hace 5 días
-    source: "diary",
-    diaryDateIndex: 725,
-  },
-];
 
 export const useGalleryStore = create<GalleryState>()(
   immer((set) => ({
-    images: mockImages,
+    images: [],
     checklistsGroups: {},
     roadmapsGroups: {},
-    addImage: (image) => {
-      const newId = generateId();
+    
+    fetchGallery: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data, error } = await supabase
+        .from('gallery_images')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('date_added', { ascending: false });
+
+      if (data && !error) {
+        set((state) => {
+          state.images = [];
+          state.checklistsGroups = {};
+          state.roadmapsGroups = {};
+
+          data.forEach(item => {
+            const fullImage: SavedImage = {
+              id: item.id,
+              uri: item.uri,
+              dateAdded: new Date(item.date_added).getTime(),
+              source: item.source as any,
+              projectId: item.project_id || undefined,
+              projectName: item.project_name || undefined,
+              taskId: item.task_id || undefined,
+              diaryDateIndex: item.diary_date_index || undefined,
+              aspectRatio: item.aspect_ratio || undefined
+            };
+            
+            state.images.push(fullImage);
+
+            if (fullImage.source === "checklist") {
+              const pid = fullImage.projectId || "unassigned";
+              if (!state.checklistsGroups[pid]) {
+                state.checklistsGroups[pid] = {
+                  name: fullImage.projectName || "Sin Nombre",
+                  images: [],
+                };
+              }
+              state.checklistsGroups[pid].images.push(fullImage);
+            } else if (fullImage.source === "roadmap") {
+              const pid = fullImage.projectId || "unassigned";
+              if (!state.roadmapsGroups[pid]) {
+                state.roadmapsGroups[pid] = {
+                  name: fullImage.projectName || "Sin Nombre",
+                  images: [],
+                };
+              }
+              state.roadmapsGroups[pid].images.push(fullImage);
+            }
+          });
+        });
+      }
+    },
+
+    addImage: async (image) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return undefined;
+      
+      const { data, error } = await supabase.from('gallery_images').insert({
+        user_id: user.id,
+        uri: image.uri,
+        source: image.source,
+        project_id: image.projectId,
+        project_name: image.projectName,
+        task_id: image.taskId,
+        diary_date_index: image.diaryDateIndex,
+        aspect_ratio: image.aspectRatio,
+        date_added: new Date().toISOString()
+      }).select().single();
+
+      if (error || !data) {
+        console.error("Error adding image to Supabase", error);
+        return undefined;
+      }
+
+      const fullImage: SavedImage = {
+        id: data.id,
+        uri: data.uri,
+        dateAdded: new Date(data.date_added).getTime(),
+        source: data.source as any,
+        projectId: data.project_id || undefined,
+        projectName: data.project_name || undefined,
+        taskId: data.task_id || undefined,
+        diaryDateIndex: data.diary_date_index || undefined,
+        aspectRatio: data.aspect_ratio || undefined
+      };
+
       set((state) => {
-        const fullImage: SavedImage = {
-          ...image,
-          id: newId,
-          dateAdded: Date.now(),
-        };
         state.images.unshift(fullImage);
 
         // Agrupación optimizada en diccionarios para lectura O(1) en modales
@@ -98,9 +147,14 @@ export const useGalleryStore = create<GalleryState>()(
           state.roadmapsGroups[pid].images.unshift(fullImage);
         }
       });
-      return newId;
+      return fullImage.id;
     },
-    removeImage: (id) =>
+
+    removeImage: async (id) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
+      // Optimistic UI
       set((state) => {
         const idx = state.images.findIndex((img) => img.id === id);
         if (idx !== -1) {
@@ -123,6 +177,12 @@ export const useGalleryStore = create<GalleryState>()(
             }
           }
         }
-      }),
+      });
+
+      const { error } = await supabase.from('gallery_images').delete().eq('id', id).eq('user_id', user.id);
+      if (error) {
+         console.error("Error deleting image from Supabase", error);
+      }
+    },
   })),
 );

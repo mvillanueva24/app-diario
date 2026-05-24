@@ -37,7 +37,14 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "@react-native-voice/voice",
+        {
+          "microphonePermission": "Permite a la app usar el micrófono para transcribir tus notas de voz al diario.",
+          "speechRecognitionPermission": "Permite usar el reconocimiento de voz nativo del dispositivo."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

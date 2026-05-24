@@ -60,13 +60,15 @@ export default function ChecklistsListScreen() {
     ]);
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!newChecklistName.trim()) return;
-    const newId = createChecklist(newChecklistName.trim());
+    const newId = await createChecklist(newChecklistName.trim());
     setModalVisible(false);
     setNewChecklistName("");
-    // Navigate straight to the new checklist
-    throttle(() => router.push(`/checklist/${newId}`));
+    if (newId) {
+      // Navigate straight to the new checklist
+      throttle(() => router.push(`/checklist/${newId}`));
+    }
   };
 
   const renderChecklistItem = ({ item }: { item: any }) => (

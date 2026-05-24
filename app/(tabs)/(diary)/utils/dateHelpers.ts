@@ -29,3 +29,8 @@ export const getStartOfMonth = (date: Date) => {
   d.setDate(1);
   return d;
 };
+
+// Convierte una fecha a un formato numérico estable: YYYYMMDD
+export const getDateKey = (date: Date): number => {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+};

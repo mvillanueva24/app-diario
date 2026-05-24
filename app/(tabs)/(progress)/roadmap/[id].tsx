@@ -184,22 +184,16 @@ export default function RoadmapDetailScreen() {
                 onPress={() => handleNodePress(node)}
                 onLongPress={() => handleNodeLongPress(node)}
                 delayLongPress={300}
-                className={`absolute p-3 rounded-2xl justify-center items-center border ${
-                  node.completed
-                    ? "bg-white border-[#8B4513]"
-                    : "bg-white/90 border-[#8B4513]/40"
-                }`}
+                className={`absolute p-3 rounded-2xl justify-center items-center border ${node.completed
+                  ? "bg-white border-[#8B4513]"
+                  : "bg-white/90 border-[#8B4513]/40"
+                  }`}
                 style={{
                   top: node.y - CARD_HEIGHT / 2,
                   left: node.x - CARD_WIDTH / 2,
                   width: CARD_WIDTH,
                   height: CARD_HEIGHT,
                   zIndex: 10,
-                  shadowColor: "#8B4513",
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: node.completed ? 0.3 : 0.1,
-                  shadowRadius: 6,
-                  elevation: node.completed ? 5 : 2,
                 }}
               >
                 <Text

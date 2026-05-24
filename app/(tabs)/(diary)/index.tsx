@@ -18,6 +18,7 @@ import {
   getDayIndex,
   getStartOfMonth,
   getStartOfWeek,
+  getDateKey,
   TOTAL_MONTHS,
   TOTAL_PAGES,
   TOTAL_WEEKS,
@@ -71,22 +72,28 @@ export default function DiaryScreen() {
       }
 
       const asset = result.assets[0];
-      const imgId = addImageToGallery({
+      const currentDate = new Date(baseDate);
+      currentDate.setDate(currentDate.getDate() - (TOTAL_PAGES - 1 - currentDayIndex));
+      const dateKey = getDateKey(currentDate);
+
+      const imgId = await addImageToGallery({
         uri: asset.uri,
         source: "diary",
-        diaryDateIndex: currentDayIndex,
+        diaryDateIndex: dateKey,
         aspectRatio:
           asset.height && asset.width ? asset.width / asset.height : 1,
       });
 
+      if (!imgId) return;
+
       // Añadimos el marker al texto actual partiendo exactamente donde teníamos el cursor
       const stateStore = useDiaryStore.getState();
-      const currentText = stateStore.dailyTexts[currentDayIndex] || "";
+      const currentText = stateStore.dailyTexts[dateKey] || "";
       const lastCursor = stateStore.lastCursor;
 
       const newMarker = `[[IMAGE:${imgId}]]`;
 
-      if (lastCursor && lastCursor.index === currentDayIndex) {
+      if (lastCursor && lastCursor.dateKey === dateKey) {
         const chunks = currentText.split(/(\[\[IMAGE:.*?\]\])/g);
 
         if (lastCursor.chunkIndex < chunks.length) {
@@ -98,17 +105,17 @@ export default function DiaryScreen() {
 
           chunks[lastCursor.chunkIndex] = newChunkStr;
 
-          stateStore.setDailyText(currentDayIndex, chunks.join(""));
+          stateStore.setDailyText(dateKey, chunks.join(""));
           stateStore.setLastCursor({
-            index: currentDayIndex,
+            dateKey: dateKey,
             chunkIndex: lastCursor.chunkIndex + 2,
             position: 0,
           });
         } else {
-          stateStore.setDailyText(currentDayIndex, currentText + newMarker);
+          stateStore.setDailyText(dateKey, currentText + newMarker);
         }
       } else {
-        stateStore.setDailyText(currentDayIndex, currentText + newMarker);
+        stateStore.setDailyText(dateKey, currentText + newMarker);
       }
     } catch (error) {
       console.error("Error asíncrono en carga desde ImagePicker:", error);

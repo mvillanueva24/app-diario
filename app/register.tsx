@@ -77,7 +77,7 @@ export default function RegisterScreen() {
             Revisa tu correo para verificar tu cuenta, luego inicia sesión.
           </Text>
           <TouchableOpacity
-            onPress={() => router.replace("/login" as never)}
+            onPress={() => router.replace("/login")}
             className="bg-[#8B4513] rounded-2xl py-4 px-8 w-full items-center"
           >
             <Text className="text-white font-bold text-base">Ir al Login</Text>
@@ -259,7 +259,7 @@ export default function RegisterScreen() {
               <Text className="text-[#8B4513]/60 text-base">
                 ¿Ya tienes cuenta?{" "}
               </Text>
-              <TouchableOpacity onPress={() => router.push("/login" as never)}>
+              <TouchableOpacity onPress={() => router.push("/login")}>
                 <Text className="text-[#8B4513] font-bold text-base">
                   Inicia sesión
                 </Text>
